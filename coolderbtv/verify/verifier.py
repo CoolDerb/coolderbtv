@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,8 +36,7 @@ def verify_playlist(
     database = Database(database_path)
     database.initialize()
 
-    healthy = 0
-    failed = 0
+    status_counts: Counter[str] = Counter()
     response_times: list[int] = []
     collection_name = playlist_path.stem.replace("CoolDerb_", "")
 
@@ -108,19 +108,28 @@ def verify_playlist(
                 ),
             )
 
+            status_counts[result.status] += 1
+
             if result.status == "healthy":
-                healthy += 1
                 response_times.append(result.response_ms)
-                marker = "✓"
-            else:
-                failed += 1
-                marker = "✗"
+
+            markers = {
+                "healthy": "✓",
+                "blocked": "!",
+                "dead": "✗",
+                "dns_error": "D",
+                "timeout": "T",
+                "redirect": ">",
+                "unknown": "?",
+            }
+            marker = markers.get(result.status, "?")
 
             code = result.http_code if result.http_code is not None else "-"
             print(
                 f"[{index:>2}/{len(selected)}] {marker} "
                 f"{channel.name[:45]:<45} "
-                f"{code!s:<4} {result.response_ms:>5} ms"
+                f"{code!s:<4} {result.response_ms:>5} ms "
+                f"{result.status.upper()}"
             )
 
         connection.commit()
@@ -135,16 +144,25 @@ def verify_playlist(
         "playlist": playlist_path.name,
         "available": len(channels),
         "checked": len(selected),
-        "healthy": healthy,
-        "failed": failed,
+        "statuses": dict(status_counts),
         "average_response_ms": average_ms,
         "database": str(database_path),
     }
 
     print()
     print("----------------------------------------")
-    print(f"Healthy : {healthy}")
-    print(f"Failed  : {failed}")
+    for status in (
+        "healthy",
+        "blocked",
+        "dead",
+        "dns_error",
+        "timeout",
+        "redirect",
+        "unknown",
+    ):
+        count = status_counts.get(status, 0)
+        if count:
+            print(f"{status.replace('_', ' ').title():<12}: {count}")
     print(f"Average : {average_ms} ms")
     print(f"Database: {database_path}")
 

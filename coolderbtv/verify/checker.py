@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import socket
 import time
 import urllib.error
 import urllib.request
@@ -15,7 +16,7 @@ class CheckResult:
 
 
 def check_stream(url: str, timeout: float = 8.0) -> CheckResult:
-    """Check whether a stream URL returns usable HTTP or HLS content."""
+    """Check a stream URL and classify the result."""
     started = time.monotonic()
 
     request = urllib.request.Request(
@@ -27,7 +28,6 @@ def check_stream(url: str, timeout: float = 8.0) -> CheckResult:
                 "application/x-mpegURL,"
                 "video/*,*/*"
             ),
-            "Referer": url,
         },
     )
 
@@ -38,21 +38,19 @@ def check_stream(url: str, timeout: float = 8.0) -> CheckResult:
             sample = response.read(4096)
             elapsed = round((time.monotonic() - started) * 1000)
 
-            looks_like_hls = (
-                b"#EXTM3U" in sample
-                or "mpegurl" in content_type
-                or url.lower().split("?", 1)[0].endswith(".m3u8")
-            )
-
-            usable = 200 <= code < 400 and (
-                looks_like_hls
-                or content_type.startswith("video/")
-                or content_type.startswith("application/octet-stream")
-                or len(sample) > 0
+            usable = (
+                200 <= code < 300
+                and (
+                    b"#EXTM3U" in sample
+                    or "mpegurl" in content_type
+                    or content_type.startswith("video/")
+                    or content_type.startswith("application/octet-stream")
+                    or len(sample) > 0
+                )
             )
 
             return CheckResult(
-                status="healthy" if usable else "failed",
+                status="healthy" if usable else "unknown",
                 response_ms=elapsed,
                 http_code=code,
                 error=None if usable else f"Unexpected content: {content_type}",
@@ -60,17 +58,54 @@ def check_stream(url: str, timeout: float = 8.0) -> CheckResult:
 
     except urllib.error.HTTPError as exc:
         elapsed = round((time.monotonic() - started) * 1000)
+
+        if exc.code in (401, 403):
+            status = "blocked"
+        elif exc.code in (404, 410):
+            status = "dead"
+        elif 300 <= exc.code < 400:
+            status = "redirect"
+        else:
+            status = "unknown"
+
         return CheckResult(
-            status="failed",
+            status=status,
             response_ms=elapsed,
             http_code=exc.code,
+            error=str(exc),
+        )
+
+    except urllib.error.URLError as exc:
+        elapsed = round((time.monotonic() - started) * 1000)
+        reason = exc.reason
+
+        if isinstance(reason, socket.gaierror):
+            status = "dns_error"
+        elif isinstance(reason, (TimeoutError, socket.timeout)):
+            status = "timeout"
+        else:
+            status = "unknown"
+
+        return CheckResult(
+            status=status,
+            response_ms=elapsed,
+            http_code=None,
+            error=f"URLError: {reason}",
+        )
+
+    except (TimeoutError, socket.timeout) as exc:
+        elapsed = round((time.monotonic() - started) * 1000)
+        return CheckResult(
+            status="timeout",
+            response_ms=elapsed,
+            http_code=None,
             error=str(exc),
         )
 
     except Exception as exc:
         elapsed = round((time.monotonic() - started) * 1000)
         return CheckResult(
-            status="failed",
+            status="unknown",
             response_ms=elapsed,
             http_code=None,
             error=f"{type(exc).__name__}: {exc}",
