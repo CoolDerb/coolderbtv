@@ -9,6 +9,8 @@ from coolderbtv.playlists import assign_numbers, write_playlist
 from coolderbtv.providers.m3u import fetch_url, parse_m3u
 from coolderbtv.reports.html_report import write_html
 from coolderbtv.scoring import score
+from coolderbtv.intelligence.duplicate_ranker import choose_best
+from coolderbtv.intelligence.provider_scores import calculate_provider_scores
 
 def _safe_name(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "", value)
@@ -69,13 +71,45 @@ def build(config_path: str | None = None) -> dict:
         if channel.logical_key:
             groups[channel.logical_key].append(channel)
 
+    try:
+        provider_results = calculate_provider_scores()
+        provider_scores = {
+            result.provider: result.score
+            for result in provider_results
+        }
+    except FileNotFoundError:
+        provider_scores = {}
+
     winners = []
     duplicate_groups = 0
+    intelligence_selections = 0
+
     for candidates in groups.values():
-        candidates.sort(key=lambda c: (-c.score, c.name.lower()))
-        winners.append(candidates[0])
         if len(candidates) > 1:
             duplicate_groups += 1
+
+            known_provider_scores = {
+                channel.provider: provider_scores[channel.provider]
+                for channel in candidates
+                if channel.provider in provider_scores
+            }
+
+            if known_provider_scores:
+                winner = choose_best(candidates, provider_scores)
+                intelligence_selections += 1
+            else:
+                candidates.sort(
+                    key=lambda channel: (
+                        -channel.score,
+                        channel.name.lower(),
+                        channel.provider.lower(),
+                    )
+                )
+                winner = candidates[0]
+        else:
+            winner = candidates[0]
+
+        winners.append(winner)
 
     adult_separate = cfg.get("filters", {}).get("adult_separate_playlist", True)
     after_dark = [c for c in winners if c.adult]
@@ -121,6 +155,7 @@ def build(config_path: str | None = None) -> dict:
         "after_filtering": len(filtered),
         "logical_channel_groups": len(groups),
         "duplicate_groups": duplicate_groups,
+        "intelligence_selections": intelligence_selections,
         "total_collection_channels": sum(counts.values()),
         "after_dark_channels": len(after_dark),
         "categories": dict(Counter(c.category for c in normal)),
