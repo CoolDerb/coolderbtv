@@ -8,15 +8,13 @@ from coolderbtv.builder import build
 from coolderbtv.config import project_root
 from coolderbtv.dashboard.server import serve
 from coolderbtv.database import Database
+from coolderbtv.verify import verify_playlist
 from coolderbtv.verify.doctor import run_doctor
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="coolderbtv")
-    subparsers = parser.add_subparsers(
-        dest="command",
-        required=True,
-    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
 
     build_parser = subparsers.add_parser(
         "build",
@@ -26,20 +24,34 @@ def main() -> None:
 
     subparsers.add_parser(
         "init-db",
-        help="Create or initialize the CoolDerbTV database",
+        help="Create or initialize the database",
     )
-    subparsers.add_parser(
-        "doctor",
-        help="Run system diagnostics",
+
+    verify_parser = subparsers.add_parser(
+        "verify",
+        help="Check streams and save health results",
     )
-    subparsers.add_parser(
-        "dashboard",
-        help="Serve playlists and dashboard",
+    verify_parser.add_argument(
+        "--playlist",
+        default="output/CoolDerb_News.m3u",
+        help="Playlist file to verify",
     )
-    subparsers.add_parser(
-        "version",
-        help="Show the installed version",
+    verify_parser.add_argument(
+        "--limit",
+        type=int,
+        default=10,
+        help="Maximum streams to check; use 0 for all",
     )
+    verify_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=8.0,
+        help="Timeout per stream in seconds",
+    )
+
+    subparsers.add_parser("doctor", help="Run system diagnostics")
+    subparsers.add_parser("dashboard", help="Serve playlists and dashboard")
+    subparsers.add_parser("version", help="Show the installed version")
 
     args = parser.parse_args()
 
@@ -51,6 +63,14 @@ def main() -> None:
         database_path = project_root() / "data" / "coolderbtv.db"
         Database(database_path).initialize()
         print(f"Database initialized: {database_path}")
+        return
+
+    if args.command == "verify":
+        verify_playlist(
+            playlist=args.playlist,
+            limit=args.limit,
+            timeout=args.timeout,
+        )
         return
 
     if args.command == "doctor":
