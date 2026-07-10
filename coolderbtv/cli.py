@@ -8,6 +8,7 @@ from coolderbtv.builder import build
 from coolderbtv.config import project_root
 from coolderbtv.dashboard.server import serve
 from coolderbtv.database import Database
+from coolderbtv.reports.stats import show_stats
 from coolderbtv.verify import verify_playlist
 from coolderbtv.verify.doctor import run_doctor
 
@@ -49,6 +50,12 @@ def main() -> None:
         help="Timeout per stream in seconds",
     )
 
+
+    subparsers.add_parser(
+        "stats",
+        help="Show channel and stream-health statistics",
+    )
+
     subparsers.add_parser("doctor", help="Run system diagnostics")
     subparsers.add_parser("dashboard", help="Serve playlists and dashboard")
     subparsers.add_parser("version", help="Show the installed version")
@@ -72,6 +79,10 @@ def main() -> None:
             timeout=args.timeout,
         )
         return
+
+
+    if args.command == "stats":
+        raise SystemExit(show_stats())
 
     if args.command == "doctor":
         raise SystemExit(run_doctor())
