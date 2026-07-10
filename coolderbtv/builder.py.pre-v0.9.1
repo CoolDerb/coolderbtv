@@ -1,0 +1,33 @@
+import json
+from collections import Counter,defaultdict
+from coolderbtv.config import load_config,project_root
+from coolderbtv.providers.m3u import fetch_url,parse_m3u
+from coolderbtv.classifier import classify,removal_reason
+from coolderbtv.scoring import score
+from coolderbtv.playlists import assign_numbers,write_playlist,split_playlist,BASE
+from coolderbtv.reports.html_report import write_html
+def build(config_path=None):
+    cfg=load_config(config_path); out=project_root()/cfg.get("output_dir","output"); out.mkdir(exist_ok=True)
+    imported=[]; errors=[]
+    for src in cfg.get("sources",[]):
+        if not src.get("enabled",True):continue
+        try: imported += parse_m3u(fetch_url(src["url"]),src["name"])
+        except Exception as e: errors.append({"provider":src["name"],"error":str(e)})
+    removed=Counter(); filtered=[]
+    for c in imported:
+        classify(c); r=removal_reason(c,cfg)
+        if r: removed[r]+=1; continue
+        c.score=score(c,cfg.get("favorites",[])); filtered.append(c)
+    groups=defaultdict(list)
+    for c in filtered:
+        if c.logical_key:groups[c.logical_key].append(c)
+    winners=[]; dupes=0
+    for cs in groups.values():
+        cs.sort(key=lambda c:(-c.score,c.name.lower())); winners.append(cs[0]); dupes += len(cs)>1
+    adult=[c for c in winners if c.adult]; master=[c for c in winners if not c.adult]
+    master.sort(key=lambda c:(BASE.get(c.category,400),-c.score,c.name.lower())); master=master[:int(cfg.get("limits",{}).get("max_master_channels",1500))]
+    assign_numbers(master); assign_numbers(adult)
+    write_playlist(out/"CoolDerb_Master.m3u",master,"CoolDerbTV Master"); write_playlist(out/"CoolDerb_AfterDark.m3u",adult,"CoolDerbTV AfterDark")
+    parts=split_playlist(master,out,int(cfg.get("limits",{}).get("max_per_playlist",500)))
+    report={"version":"0.9.0-dev","input_channels":len(imported),"after_filtering":len(filtered),"logical_channel_groups":len(groups),"duplicate_groups":dupes,"master_channels":len(master),"after_dark_channels":len(adult),"categories":dict(Counter(c.category for c in master)),"removed":dict(removed),"fetch_errors":errors,"playlist_parts":[p.name for p in parts]}
+    (out/"build_report.json").write_text(json.dumps(report,indent=2)); write_html(out/"build_report.html",report); return report

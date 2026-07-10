@@ -1,0 +1,66 @@
+output_dir: output
+sources:
+- name: IPTV-ORG USA
+  enabled: true
+  type: m3u
+  url: https://iptv-org.github.io/iptv/countries/us.m3u
+- name: Free-TV IPTV
+  enabled: true
+  type: m3u
+  url: https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8
+filters:
+  remove_religion: true
+  remove_shopping: true
+  remove_foreign: true
+  keep_government: true
+  keep_adult: true
+  adult_separate_playlist: true
+limits:
+  max_master_channels: 1500
+  enable_stream_check: false
+favorites:
+- ABC News Live
+- CBS News
+- NBC News NOW
+- LiveNOW from FOX
+- NASA TV
+- PBS Kids
+- CBS Sports HQ
+- Stadium
+- Court TV
+- MeTV
+- MeTV Toons
+- FilmRise
+- Shout Factory
+- Buzzr
+collections:
+  disabled_categories:
+  - Government
+  groups:
+    News:
+    - News
+    Sports:
+    - Sports
+    Movies:
+    - Movies
+    ClassicTV:
+    - Classic TV
+    Entertainment:
+    - Entertainment
+    - Comedy
+    - Reality
+    - Crime
+    - Game Shows
+    - Anime
+    - Seasonal
+    Lifestyle:
+    - Food
+    - Travel
+    - Home & DIY
+    - Auto
+    Kids:
+    - Kids
+    Music:
+    - Music
+    Science:
+    - Science

@@ -1,0 +1,5 @@
+from pathlib import Path
+def write_html(path,report):
+    cats="".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k,v in sorted(report.get("categories",{}).items()))
+    parts="".join(f"<li><a href='{n}'>{n}</a></li>" for n in report.get("playlist_parts",[]))
+    path.write_text(f"""<!doctype html><html><head><meta charset='utf-8'><title>CoolDerbTV</title><style>body{{font-family:Arial;max-width:1000px;margin:40px auto}}.cards{{display:flex;gap:16px}}.card{{border:1px solid #ccc;border-radius:12px;padding:18px}}table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #ddd;padding:8px}}</style></head><body><h1>📺 CoolDerbTV</h1><p><b>The Ultimate Free-TV Companion for Channels DVR</b></p><div class='cards'><div class='card'><h2>{report.get('master_channels',0)}</h2>Channels</div><div class='card'><h2>{len(report.get('playlist_parts',[]))}</h2>Parts</div><div class='card'><h2>{report.get('duplicate_groups',0)}</h2>Duplicate Groups</div></div><h2>Playlist Parts</h2><ul>{parts}</ul><h2>Categories</h2><table>{cats}</table></body></html>""")
