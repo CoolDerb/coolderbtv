@@ -1,8 +1,0 @@
-Metadata-Version: 2.4
-Name: coolderbtv
-Version: 0.9.0.dev0
-Summary: The Ultimate Free-TV Companion for Channels DVR
-Requires-Python: >=3.11
-License-File: LICENSE
-Requires-Dist: PyYAML>=6.0
-Dynamic: license-file
