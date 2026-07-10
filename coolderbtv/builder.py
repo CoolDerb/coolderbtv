@@ -1,4 +1,3 @@
-from __future__ import annotations
 import json, re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -11,6 +10,7 @@ from coolderbtv.reports.html_report import write_html
 from coolderbtv.scoring import score
 from coolderbtv.intelligence.duplicate_ranker import choose_best
 from coolderbtv.intelligence.provider_scores import calculate_provider_scores
+from coolderbtv.intelligence.provider_learning import learned_score_map
 
 def _safe_name(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "", value)
@@ -72,11 +72,7 @@ def build(config_path: str | None = None) -> dict:
             groups[channel.logical_key].append(channel)
 
     try:
-        provider_results = calculate_provider_scores()
-        provider_scores = {
-            result.provider: result.score
-            for result in provider_results
-        }
+        provider_scores = learned_score_map()
     except FileNotFoundError:
         provider_scores = {}
 
