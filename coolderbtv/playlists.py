@@ -7,9 +7,17 @@ def assign_numbers(chs):
         while n in used:n+=1
         c.number=n; used.add(n); counters[c.category]=n+1
 def extinf(c):
-    attrs=[f'tvg-name="{c.name}"',f'tvg-chno="{c.number}"',f'channel-number="{c.number}"',f'group-title="{c.category}"']
-    if c.tvg_id:attrs.insert(0,f'tvg-id="{c.tvg_id}"')
-    if c.tvg_logo:attrs.append(f'tvg-logo="{c.tvg_logo}"')
+    attrs=[
+        f'tvg-name="{c.name}"',
+        f'tvg-chno="{c.number}"',
+        f'channel-number="{c.number}"',
+        f'group-title="{c.category}"',
+        f'coolderb-provider="{c.provider}"',
+    ]
+    if c.tvg_id:
+        attrs.insert(0, f'tvg-id="{c.tvg_id}"')
+    if c.tvg_logo:
+        attrs.append(f'tvg-logo="{c.tvg_logo}"')
     return f'#EXTINF:-1 {" ".join(attrs)},{c.name}'
 def write_playlist(path,chs,title):
     lines=["#EXTM3U",f"# {title} - {len(chs)} channels"]
